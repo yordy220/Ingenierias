@@ -1,0 +1,96 @@
+package com.uniajc.logistics.model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Entidad central del dominio UNIAJC Logistics Core.
+ * Centraliza los datos del pedido y coordina los patrones de comportamiento.
+ */
+public class Pedido {
+
+    private final String id;
+    private final Cliente cliente;
+    private final List<ItemPedido> items;
+    private Direccion direccionEntrega;
+    private double porcentajeDescuento;
+    private double costoEnvio;
+
+    public Pedido(String id, Cliente cliente, List<ItemPedido> items, Direccion direccionEntrega) {
+        this.id = Objects.requireNonNull(id, "El id del pedido es obligatorio");
+        this.cliente = Objects.requireNonNull(cliente, "El cliente es obligatorio");
+        Objects.requireNonNull(items, "La lista de items es obligatoria");
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Un pedido debe tener al menos un item.");
+        }
+        this.items = new ArrayList<>(items);
+        this.direccionEntrega = Objects.requireNonNull(direccionEntrega, "La direccion de entrega es obligatoria");
+        this.porcentajeDescuento = 0.0;
+        this.costoEnvio = 0.0;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public Cliente getCliente() {
+        return cliente;
+    }
+
+    public List<ItemPedido> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+
+    public Direccion getDireccionEntrega() {
+        return direccionEntrega;
+    }
+
+    public void asignarDireccionInterna(Direccion nuevaDireccion) {
+        this.direccionEntrega = Objects.requireNonNull(nuevaDireccion, "La direccion no puede ser nula");
+    }
+
+    public double getPorcentajeDescuento() {
+        return porcentajeDescuento;
+    }
+
+    public void asignarPorcentajeDescuentoInterno(double porcentajeDescuento) {
+        if (porcentajeDescuento < 0.0 || porcentajeDescuento > 100.0) {
+            throw new IllegalArgumentException("El descuento debe estar entre 0 y 100%.");
+        }
+        this.porcentajeDescuento = porcentajeDescuento;
+    }
+
+    public double getSubtotalProductos() {
+        return items.stream()
+                .mapToDouble(ItemPedido::getSubtotal)
+                .sum();
+    }
+
+    public double getMontoDescuento() {
+        return getSubtotalProductos() * (porcentajeDescuento / 100.0);
+    }
+
+    public double getSubtotalConDescuento() {
+        return getSubtotalProductos() - getMontoDescuento();
+    }
+
+    public double getPesoTotalKg() {
+        return items.stream()
+                .mapToDouble(ItemPedido::getPesoTotalKg)
+                .sum();
+    }
+
+    public double getCostoEnvio() {
+        return costoEnvio;
+    }
+
+    protected void setCostoEnvio(double costoEnvio) {
+        this.costoEnvio = costoEnvio;
+    }
+
+    public double getTotal() {
+        return getSubtotalConDescuento() + costoEnvio;
+    }
+}
