@@ -1,9 +1,12 @@
 package com.uniajc.logistics.model;
 
+import com.uniajc.logistics.observer.EventoCambioEstado;
+import com.uniajc.logistics.observer.GestorEventosPedido;
 import com.uniajc.logistics.state.EstadoPedido;
 import com.uniajc.logistics.state.EstadoPendiente;
 import com.uniajc.logistics.strategy.EstrategiaEnvio;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,13 +14,14 @@ import java.util.Objects;
 
 /**
  * Entidad central del dominio UNIAJC Logistics Core.
- * Actua como contexto para los patrones State y Strategy sin bloques condicionales.
+ * Actua como contexto para los patrones State, Strategy y emite eventos via Observer.
  */
 public class Pedido {
 
     private final String id;
     private final Cliente cliente;
     private final List<ItemPedido> items;
+    private final GestorEventosPedido gestorEventos;
     private Direccion direccionEntrega;
     private double porcentajeDescuento;
     private EstrategiaEnvio estrategiaEnvio;
@@ -29,6 +33,15 @@ public class Pedido {
                   List<ItemPedido> items,
                   Direccion direccionEntrega,
                   EstrategiaEnvio estrategiaInicial) {
+        this(id, cliente, items, direccionEntrega, estrategiaInicial, new GestorEventosPedido());
+    }
+
+    public Pedido(String id,
+                  Cliente cliente,
+                  List<ItemPedido> items,
+                  Direccion direccionEntrega,
+                  EstrategiaEnvio estrategiaInicial,
+                  GestorEventosPedido gestorEventos) {
         this.id = Objects.requireNonNull(id, "El id del pedido es obligatorio");
         this.cliente = Objects.requireNonNull(cliente, "El cliente es obligatorio");
         Objects.requireNonNull(items, "La lista de items es obligatoria");
@@ -39,6 +52,7 @@ public class Pedido {
         this.direccionEntrega = Objects.requireNonNull(direccionEntrega, "La direccion de entrega es obligatoria");
         this.porcentajeDescuento = 0.0;
         this.estrategiaEnvio = Objects.requireNonNull(estrategiaInicial, "La estrategia de envio inicial es obligatoria");
+        this.gestorEventos = Objects.requireNonNull(gestorEventos, "El gestor de eventos es obligatorio");
         this.estadoActual = new EstadoPendiente();
         recalcularCostoEnvio();
     }
@@ -160,7 +174,22 @@ public class Pedido {
         estadoActual.cambiarDireccion(this, nuevaDireccion);
     }
 
+    public GestorEventosPedido getGestorEventos() {
+        return gestorEventos;
+    }
+
     public void transicionarA(EstadoPedido nuevoEstado) {
-        this.estadoActual = Objects.requireNonNull(nuevoEstado, "El nuevo estado es obligatorio");
+        Objects.requireNonNull(nuevoEstado, "El nuevo estado es obligatorio");
+        String estadoAnterior = this.estadoActual.getNombre();
+        this.estadoActual = nuevoEstado;
+        EventoCambioEstado evento = new EventoCambioEstado(
+                this.id,
+                this.cliente.getEmail(),
+                estadoAnterior,
+                nuevoEstado.getNombre(),
+                nuevoEstado.getClass(),
+                LocalDateTime.now()
+        );
+        this.gestorEventos.notificar(evento);
     }
 }
