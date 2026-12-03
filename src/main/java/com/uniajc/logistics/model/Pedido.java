@@ -1,5 +1,7 @@
 package com.uniajc.logistics.model;
 
+import com.uniajc.logistics.strategy.EstrategiaEnvio;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -16,9 +18,14 @@ public class Pedido {
     private final List<ItemPedido> items;
     private Direccion direccionEntrega;
     private double porcentajeDescuento;
+    private EstrategiaEnvio estrategiaEnvio;
     private double costoEnvio;
 
-    public Pedido(String id, Cliente cliente, List<ItemPedido> items, Direccion direccionEntrega) {
+    public Pedido(String id,
+                  Cliente cliente,
+                  List<ItemPedido> items,
+                  Direccion direccionEntrega,
+                  EstrategiaEnvio estrategiaInicial) {
         this.id = Objects.requireNonNull(id, "El id del pedido es obligatorio");
         this.cliente = Objects.requireNonNull(cliente, "El cliente es obligatorio");
         Objects.requireNonNull(items, "La lista de items es obligatoria");
@@ -28,7 +35,8 @@ public class Pedido {
         this.items = new ArrayList<>(items);
         this.direccionEntrega = Objects.requireNonNull(direccionEntrega, "La direccion de entrega es obligatoria");
         this.porcentajeDescuento = 0.0;
-        this.costoEnvio = 0.0;
+        this.estrategiaEnvio = Objects.requireNonNull(estrategiaInicial, "La estrategia de envio inicial es obligatoria");
+        recalcularCostoEnvio();
     }
 
     public String getId() {
@@ -49,6 +57,7 @@ public class Pedido {
 
     public void asignarDireccionInterna(Direccion nuevaDireccion) {
         this.direccionEntrega = Objects.requireNonNull(nuevaDireccion, "La direccion no puede ser nula");
+        recalcularCostoEnvio();
     }
 
     public double getPorcentajeDescuento() {
@@ -82,12 +91,25 @@ public class Pedido {
                 .sum();
     }
 
-    public double getCostoEnvio() {
-        return costoEnvio;
+    public EstrategiaEnvio getEstrategiaEnvio() {
+        return estrategiaEnvio;
     }
 
-    protected void setCostoEnvio(double costoEnvio) {
-        this.costoEnvio = costoEnvio;
+    public void asignarEstrategiaInterna(EstrategiaEnvio nuevaEstrategia) {
+        this.estrategiaEnvio = Objects.requireNonNull(nuevaEstrategia, "La estrategia de envio no puede ser nula");
+        recalcularCostoEnvio();
+    }
+
+    public final void recalcularCostoEnvio() {
+        this.costoEnvio = estrategiaEnvio.calcularCosto(this);
+    }
+
+    public int getDiasEstimadosEntrega() {
+        return estrategiaEnvio.estimarDiasEntrega(this);
+    }
+
+    public double getCostoEnvio() {
+        return costoEnvio;
     }
 
     public double getTotal() {
