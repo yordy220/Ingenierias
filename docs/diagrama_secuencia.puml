@@ -1,0 +1,57 @@
+@startuml
+title UNIAJC Logistics Core - Diagrama de Secuencia (Flujo Completo de Pedido)
+autonumber
+
+actor Operador as Op
+participant "motor : MotorPedidos" as Motor
+participant "v1 : ValidadorStock" as VStock
+participant "v2 : ValidadorFraude" as VFraude
+participant "v3 : ValidadorCobertura" as VCob
+participant "pedido : Pedido" as Ped
+participant "estrategia : EnvioExpress" as Strat
+participant "gestorCmd : GestorComandos" as GCmd
+participant "cmd : AplicarDescuentoCommand" as Cmd
+participant "estado : EstadoPendiente" as EstPend
+participant "eventos : GestorEventosPedido" as Evt
+participant "clienteNotif : ClienteNotificador" as ObsCli
+participant "auditoria : AuditoriaLogger" as ObsAud
+participant "bodega : BodegaListener" as ObsBod
+
+== 1. Ingreso y Pipeline de Validacion (Chain of Responsibility) ==
+Op -> Motor : procesarIngresoPedido(pedido)
+Motor -> VStock : validar(pedido)
+VStock -> VFraude : validar(pedido)
+VFraude -> VCob : validar(pedido)
+VCob --> VFraude : ResultadoValidacion(aprobado)
+VFraude --> VStock : ResultadoValidacion(aprobado)
+VStock --> Motor : ResultadoValidacion(aprobado)
+Motor --> Op : ResultadoValidacion(aprobado)
+
+== 2. Cambio Dinamico de Estrategia de Envio (Strategy) ==
+Op -> Ped : cambiarEstrategiaEnvio(new EnvioExpress())
+Ped -> EstPend : cambiarEstrategiaEnvio(pedido, estrategia)
+EstPend -> Ped : asignarEstrategiaInterna(estrategia)
+Ped -> Strat : calcularCosto(pedido)
+Strat --> Ped : costoEnvio
+Ped --> Op : total recalculado
+
+== 3. Operacion Administrativa Reversible (Command + Undo) ==
+Op -> GCmd : ejecutarComando(AplicarDescuentoCommand(10%))
+GCmd -> Cmd : ejecutar()
+Cmd -> Ped : aplicarDescuento(10.0)
+Ped -> EstPend : aplicarDescuento(pedido, 10.0)
+EstPend -> Ped : asignarPorcentajeDescuentoInterno(10.0)
+GCmd --> Op : comando registrado en pilaUndo
+
+== 4. Transicion de Estado y Notificacion (State + Observer) ==
+Op -> Ped : pagar()
+Ped -> EstPend : pagar(pedido)
+EstPend -> Ped : transicionarA(new EstadoPagado())
+Ped -> Evt : notificar(EventoCambioEstado("Pendiente" -> "Pagado"))
+Evt -> ObsCli : actualizar(evento)
+Evt -> ObsAud : actualizar(evento)
+Evt -> ObsBod : actualizar(evento) [suscrito a EstadoPagado]
+Evt --> Ped : ok
+Ped --> Op : estado actual = "Pagado"
+
+@enduml

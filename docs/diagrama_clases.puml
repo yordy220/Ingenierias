@@ -1,0 +1,262 @@
+@startuml
+title UNIAJC Logistics Core - Diagrama de Clases UML
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "com.uniajc.logistics.core" {
+    class MotorPedidos {
+        - cadenaValidacion : ValidadorPedido
+        - gestorEventos : GestorEventosPedido
+        - gestorComandos : GestorComandos
+        - pedidosAceptados : Map<String, Pedido>
+        - rechazosRegistrados : Map<String, ResultadoValidacion>
+        + procesarIngresoPedido(pedido : Pedido) : ResultadoValidacion
+        + buscarPedidoAceptado(pedidoId : String) : Optional<Pedido>
+        + obtenerMotivoRechazo(pedidoId : String) : Optional<ResultadoValidacion>
+    }
+}
+
+package "com.uniajc.logistics.model" {
+    class Pedido {
+        - id : String
+        - cliente : Cliente
+        - items : List<ItemPedido>
+        - direccionEntrega : Direccion
+        - porcentajeDescuento : double
+        - estrategiaEnvio : EstrategiaEnvio
+        - costoEnvio : double
+        - estadoActual : EstadoPedido
+        - gestorEventos : GestorEventosPedido
+        + pagar() : void
+        + preparar() : void
+        + enviar() : void
+        + entregar() : void
+        + cancelar() : void
+        + cambiarEstrategiaEnvio(nueva : EstrategiaEnvio) : void
+        + aplicarDescuento(porcentaje : double) : void
+        + cambiarDireccion(nueva : Direccion) : void
+        + transicionarA(nuevoEstado : EstadoPedido) : void
+        + recalcularCostoEnvio() : void
+        + getTotal() : double
+    }
+
+    class Cliente {
+        - id : String
+        - nombre : String
+        - email : String
+        - tieneHistorialPrevio : boolean
+        + tieneHistorialPrevio() : boolean
+    }
+
+    class ItemPedido {
+        - producto : Producto
+        - cantidad : int
+        + getSubtotal() : double
+        + getPesoTotalKg() : double
+    }
+
+    class Producto {
+        - codigo : String
+        - nombre : String
+        - precioUnitario : double
+        - pesoKg : double
+        - stockDisponible : int
+        + tieneStockSuficiente(cantidad : int) : boolean
+    }
+
+    class Direccion {
+        - calle : String
+        - ciudad : String
+        - pais : String
+        - zonaGeografica : ZonaGeografica
+    }
+
+    enum ZonaGeografica {
+        NACIONAL
+        SUDAMERICA
+        NORTEAMERICA
+        EUROPA
+        ASIA
+    }
+}
+
+package "com.uniajc.logistics.chain" {
+    interface ValidadorPedido {
+        + establecerSiguiente(siguiente : ValidadorPedido) : ValidadorPedido
+        + validar(pedido : Pedido) : ResultadoValidacion
+    }
+
+    abstract class ValidadorBase {
+        - siguiente : ValidadorPedido
+        + establecerSiguiente(siguiente : ValidadorPedido) : ValidadorPedido
+        + validar(pedido : Pedido) : ResultadoValidacion
+        # {abstract} ejecutarValidacion(pedido : Pedido) : ResultadoValidacion
+    }
+
+    class ValidadorStock {
+        # ejecutarValidacion(pedido : Pedido) : ResultadoValidacion
+    }
+
+    class ValidadorFraude {
+        - umbralSospechoso : double
+        # ejecutarValidacion(pedido : Pedido) : ResultadoValidacion
+    }
+
+    class ValidadorCobertura {
+        - ciudadesCubiertas : Set<String>
+        # ejecutarValidacion(pedido : Pedido) : ResultadoValidacion
+    }
+
+    class ResultadoValidacion {
+        - aprobado : boolean
+        - validadorFallido : String
+        - motivoRechazo : String
+        + {static} aprobado() : ResultadoValidacion
+        + {static} rechazado(validador : String, motivo : String) : ResultadoValidacion
+    }
+}
+
+package "com.uniajc.logistics.state" {
+    interface EstadoPedido {
+        + getNombre() : String
+        + pagar(pedido : Pedido) : void
+        + preparar(pedido : Pedido) : void
+        + enviar(pedido : Pedido) : void
+        + entregar(pedido : Pedido) : void
+        + cancelar(pedido : Pedido) : void
+        + cambiarEstrategiaEnvio(pedido : Pedido, nueva : EstrategiaEnvio) : void
+        + aplicarDescuento(pedido : Pedido, porcentaje : double) : void
+        + cambiarDireccion(pedido : Pedido, nueva : Direccion) : void
+    }
+
+    abstract class EstadoPedidoBase
+    class EstadoPendiente
+    class EstadoPagado
+    class EstadoEnPreparacion
+    class EstadoEnviado
+    class EstadoEntregado
+    class EstadoCancelado
+}
+
+package "com.uniajc.logistics.strategy" {
+    interface EstrategiaEnvio {
+        + getNombre() : String
+        + calcularCosto(pedido : Pedido) : double
+        + estimarDiasEntrega(pedido : Pedido) : int
+    }
+
+    class EnvioEstandar {
+        - tarifaBaseFija : double
+        - costoPorKg : double
+    }
+
+    class EnvioExpress {
+        - tarifaBase : double
+        - prioridadDespacho : double
+    }
+
+    class EnvioInternacional {
+        - tarifasPorZona : Map<ZonaGeografica, Double>
+        - porcentajeArancel : double
+    }
+}
+
+package "com.uniajc.logistics.observer" {
+    interface PedidoObserver {
+        + actualizar(evento : EventoCambioEstado) : void
+    }
+
+    class GestorEventosPedido {
+        - observadoresGlobales : List<PedidoObserver>
+        - observadoresPorEstado : Map<Class<? extends EstadoPedido>, List<PedidoObserver>>
+        + suscribir(observer : PedidoObserver) : void
+        + suscribirAEstado(estado : Class<? extends EstadoPedido>, observer : PedidoObserver) : void
+        + notificar(evento : EventoCambioEstado) : void
+    }
+
+    class EventoCambioEstado {
+        - pedidoId : String
+        - clienteEmail : String
+        - estadoAnterior : String
+        - estadoNuevo : String
+        - tipoEstadoNuevo : Class<? extends EstadoPedido>
+        - marcaTiempo : LocalDateTime
+    }
+
+    class ClienteNotificador
+    class BodegaListener
+    class AuditoriaLogger
+}
+
+package "com.uniajc.logistics.command" {
+    interface ComandoPedido {
+        + ejecutar() : void
+        + undo() : void
+        + getDescripcion() : String
+    }
+
+    class GestorComandos {
+        - pilaUndo : Deque<ComandoPedido>
+        - historialAuditoria : List<RegistroComando>
+        + ejecutarComando(comando : ComandoPedido) : void
+        + deshacerUltimo() : void
+    }
+
+    class AplicarDescuentoCommand
+    class CambiarDireccionCommand
+}
+
+' Relaciones de Dominio
+Pedido "1" *-- "1..*" ItemPedido
+ItemPedido "*" --> "1" Producto
+Pedido "*" --> "1" Cliente
+Pedido "1" --> "1" Direccion
+Direccion "*" --> "1" ZonaGeografica
+
+' Chain of Responsibility
+ValidadorPedido <|.. ValidadorBase
+ValidadorBase --> "0..1" ValidadorPedido : siguiente
+ValidadorBase <|-- ValidadorStock
+ValidadorBase <|-- ValidadorFraude
+ValidadorBase <|-- ValidadorCobertura
+ValidadorPedido ..> ResultadoValidacion
+ValidadorPedido ..> Pedido
+
+' State
+EstadoPedido <|.. EstadoPedidoBase
+EstadoPedidoBase <|-- EstadoPendiente
+EstadoPedidoBase <|-- EstadoPagado
+EstadoPedidoBase <|-- EstadoEnPreparacion
+EstadoPedidoBase <|-- EstadoEnviado
+EstadoPedidoBase <|-- EstadoEntregado
+EstadoPedidoBase <|-- EstadoCancelado
+Pedido --> "1" EstadoPedido : estadoActual
+
+' Strategy
+EstrategiaEnvio <|.. EnvioEstandar
+EstrategiaEnvio <|.. EnvioExpress
+EstrategiaEnvio <|.. EnvioInternacional
+Pedido --> "1" EstrategiaEnvio : estrategiaEnvio
+
+' Observer
+PedidoObserver <|.. ClienteNotificador
+PedidoObserver <|.. BodegaListener
+PedidoObserver <|.. AuditoriaLogger
+GestorEventosPedido o-- "*" PedidoObserver
+GestorEventosPedido ..> EventoCambioEstado
+Pedido --> "1" GestorEventosPedido
+
+' Command
+ComandoPedido <|.. AplicarDescuentoCommand
+ComandoPedido <|.. CambiarDireccionCommand
+GestorComandos o-- "*" ComandoPedido
+AplicarDescuentoCommand --> "1" Pedido
+CambiarDireccionCommand --> "1" Pedido
+
+' Core
+MotorPedidos --> "1" ValidadorPedido
+MotorPedidos --> "1" GestorEventosPedido
+MotorPedidos --> "1" GestorComandos
+MotorPedidos o-- "*" Pedido
+
+@enduml
