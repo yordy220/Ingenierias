@@ -1,5 +1,7 @@
 package com.uniajc.logistics.model;
 
+import com.uniajc.logistics.state.EstadoPedido;
+import com.uniajc.logistics.state.EstadoPendiente;
 import com.uniajc.logistics.strategy.EstrategiaEnvio;
 
 import java.util.ArrayList;
@@ -9,7 +11,7 @@ import java.util.Objects;
 
 /**
  * Entidad central del dominio UNIAJC Logistics Core.
- * Centraliza los datos del pedido y coordina los patrones de comportamiento.
+ * Actua como contexto para los patrones State y Strategy sin bloques condicionales.
  */
 public class Pedido {
 
@@ -20,6 +22,7 @@ public class Pedido {
     private double porcentajeDescuento;
     private EstrategiaEnvio estrategiaEnvio;
     private double costoEnvio;
+    private EstadoPedido estadoActual;
 
     public Pedido(String id,
                   Cliente cliente,
@@ -36,6 +39,7 @@ public class Pedido {
         this.direccionEntrega = Objects.requireNonNull(direccionEntrega, "La direccion de entrega es obligatoria");
         this.porcentajeDescuento = 0.0;
         this.estrategiaEnvio = Objects.requireNonNull(estrategiaInicial, "La estrategia de envio inicial es obligatoria");
+        this.estadoActual = new EstadoPendiente();
         recalcularCostoEnvio();
     }
 
@@ -114,5 +118,49 @@ public class Pedido {
 
     public double getTotal() {
         return getSubtotalConDescuento() + costoEnvio;
+    }
+
+    public EstadoPedido getEstadoActual() {
+        return estadoActual;
+    }
+
+    public String getNombreEstadoActual() {
+        return estadoActual.getNombre();
+    }
+
+    public void pagar() {
+        estadoActual.pagar(this);
+    }
+
+    public void preparar() {
+        estadoActual.preparar(this);
+    }
+
+    public void enviar() {
+        estadoActual.enviar(this);
+    }
+
+    public void entregar() {
+        estadoActual.entregar(this);
+    }
+
+    public void cancelar() {
+        estadoActual.cancelar(this);
+    }
+
+    public void cambiarEstrategiaEnvio(EstrategiaEnvio nuevaEstrategia) {
+        estadoActual.cambiarEstrategiaEnvio(this, nuevaEstrategia);
+    }
+
+    public void aplicarDescuento(double porcentajeDescuento) {
+        estadoActual.aplicarDescuento(this, porcentajeDescuento);
+    }
+
+    public void cambiarDireccion(Direccion nuevaDireccion) {
+        estadoActual.cambiarDireccion(this, nuevaDireccion);
+    }
+
+    public void transicionarA(EstadoPedido nuevoEstado) {
+        this.estadoActual = Objects.requireNonNull(nuevoEstado, "El nuevo estado es obligatorio");
     }
 }
